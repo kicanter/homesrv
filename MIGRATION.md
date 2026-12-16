@@ -62,7 +62,7 @@ Push to `main` (or re-run the workflow). The deploy now rsyncs as before and
 then runs `caddy-site install kicanter.dev ...`. To do it by hand once:
 
 ```sh
-caddy-site install kicanter.dev /srv/www/kicanter.dev/deploy/kicanter.dev.caddy
+caddy-site install kicanter.dev /srv/www/kicanter.dev/main/deploy/kicanter.dev.caddy
 ```
 
 The workflow needs a new repo secret, `SERVER_KNOWN_HOSTS`: the output of
