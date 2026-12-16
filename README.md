@@ -3,28 +3,95 @@
 * 8gb DDR4 RAM
 * 256 GB SSD
 
+## what homesrv does
+homesrv sets up the server itself and the shared platform. Sites and apps
+live in their own repos and hook in without changes here.
+
+* host: packages, SSH hardening, fail2ban, firewall, Docker
+* `caddy`: the only thing listening on 80/443; TLS and routing for every site
+* `ddclient`: keeps DNS pointed at the home IP
+* `edge`: shared Docker network for Caddy and every app stack
+* `caddy-site`: installs a site's Caddy snippet and reloads Caddy (rolls back if the config is rejected)
+
+## hooked-in projects
+| project | repo | type | server path |
+|---|---|---|---|
+| `kicanter.dev` | kicanter/kicanter.dev | static site | `/srv/www/kicanter.dev` |
+| `git.kicanter.dev` | kicanter/forgejo | app stack | `/opt/stacks/forgejo` |
+| `canter.wedding` | kicanter/nuptials | app stack | `/opt/stacks/nuptials` |
+
 ## domains through [porkbun](https://porkbun.com/)
 * `kicanter.dev` - personal website
 * `git.kicanter.dev` - [forgejo](https://forgejo.org/) instance mirroring my github
 * `kierancanter.dev` - redirect to above domain
+* `canter.wedding` - wedding site
 
 ## tools used
 * [`caddy`](https://github.com/caddyserver/caddy) - Reverse proxy
-* [`forgejo`](https://codeberg.org/forgejo/forgejo) - FOSS git host
 * [`ddclient`](https://github.com/ddclient/ddclient) - Dynamic DNS
 * [`fail2ban`](https://github.com/fail2ban/fail2ban) - Ban suspicious IPs
-* [`docker`](https://github.com/docker) - Forgejo, Caddy, and ddclient containerization
+* [`docker`](https://github.com/docker) - Containerization
+
+## server layout
+```
+/opt/homesrv/                  this repo's platform (compose, .env)
+  caddy/conf/Caddyfile         imports sites/*.caddy
+  caddy/conf/sites/<name>.caddy  one snippet per site, managed by caddy-site
+  caddy/data/                  certificates
+  ddclient/ddclient.conf
+/opt/stacks/<app>/             each app stack's compose, data, secrets
+/srv/www/<domain>/             each static site's files
+/usr/local/bin/caddy-site
+```
 
 ## pre-deployment
-1. port forward 80 (http), 443 (https), 22 (or custom port for direct ssh), and 2222 (alt ssh for forgejo ssh git interaction) via router config
+1. port forward 80 (http), 443 (https), 22 (git passthrough), 4922 (direct ssh), and 2222 (alt ssh for forgejo) via router config
 1. lock in static LAN IP for server via router config (change from DHCP)
-1. generate API keys in porkbun and enable API access for primary domain
+1. generate API keys in porkbun and enable API access for each domain ddclient updates
 
 ## steps
-1. start service `docker compose up -d`
-1. set up Caddy's `Caddyfile`
-1. set up Forgejo
-  1. visit `http://<local-ip>:3000` to finish set up of instance (if first time)
-1. set up `ddclient` for dynamic DNS updates
-  1. place at `/etc/ddclient/ddclient.conf`
-  1. replace API keys with actual keys
+1. `cp .env.example .env` and fill it in
+1. `sudo ./setup.sh`
+1. `cd /opt/homesrv && docker compose up -d`
+1. hook in projects from their repos (see below)
+
+Migrating from the old single-compose setup? See `MIGRATION.md`.
+
+## adding a site or app
+In the project's repo:
+
+1. **App stack:** a `compose.yaml` that joins the external `edge` network and
+   publishes no ports (Caddy reaches it by container name):
+   ```yaml
+   services:
+     myapp:
+       container_name: myapp
+       networks: [edge]
+   networks:
+     edge:
+       external: true
+   ```
+   **Static site:** rsync files to `/srv/www/<domain>/` (mounted read-only into Caddy).
+1. A Caddy snippet, e.g. `deploy/myapp.caddy`:
+   ```caddyfile
+   myapp.example.com {
+       reverse_proxy myapp:8080
+   }
+   ```
+1. Deploy, then register it (a GitHub Action can do this over SSH):
+   ```sh
+   caddy-site install myapp deploy/myapp.caddy
+   ```
+1. DNS: point the domain at the server (see below).
+
+Remove a site with `caddy-site remove <name>`; list with `caddy-site list`.
+
+## DNS for new sites
+ddclient updates the hosts in `DDNS_HOSTS`. To avoid touching homesrv for each
+new domain, keep one dynamic host (e.g. `home.kicanter.dev`) in `DDNS_HOSTS`
+and point everything else at it in Porkbun:
+
+* apex domains (`canter.wedding`): `ALIAS` record → `home.kicanter.dev`
+* subdomains (`git.kicanter.dev`, `www.canter.wedding`): `CNAME` → `home.kicanter.dev`
+
+When the home IP changes, every site follows.
