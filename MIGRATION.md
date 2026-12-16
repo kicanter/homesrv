@@ -65,9 +65,9 @@ then runs `caddy-site install kicanter.dev ...`. To do it by hand once:
 caddy-site install kicanter.dev /srv/www/kicanter.dev/main/deploy/kicanter.dev.caddy
 ```
 
-The workflow needs a new repo secret, `SERVER_KNOWN_HOSTS`: the output of
-`ssh-keyscan -p <port> <server>` (verify the fingerprint against the server's
-`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`).
+The workflow's secrets and variables come from
+`scripts/sync-deploy-secrets.sh` (see README, "deploy secrets for GitHub
+Actions"); run it once from your laptop after this migration.
 
 ## 6. Verify, then clean up
 ```sh

@@ -1,0 +1,4 @@
+# GitHub repos that deploy to homesrv. `scripts/sync-deploy-secrets.sh` gives
+# each one the secrets and variables its deploy workflow needs.
+kicanter/kicanter.dev
+kicanter/nuptials

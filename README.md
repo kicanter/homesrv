@@ -78,13 +78,42 @@ In the project's repo:
        reverse_proxy myapp:8080
    }
    ```
-1. Deploy, then register it (a GitHub Action can do this over SSH):
+1. Deploy, then register it (a GitHub Action can do this over SSH; add the repo to `deploy-repos.txt` and run `scripts/sync-deploy-secrets.sh` for its credentials):
    ```sh
    caddy-site install myapp deploy/myapp.caddy
    ```
 1. DNS: point the domain at the server (see below).
 
 Remove a site with `caddy-site remove <name>`; list with `caddy-site list`.
+
+## deploy secrets for GitHub Actions
+Every repo in `deploy-repos.txt` gets the same deploy credentials, pushed from
+your laptop by `scripts/sync-deploy-secrets.sh`:
+
+| name | kind | value |
+|---|---|---|
+| `SERVER_SSH_PRIVATE_KEY` | secret | the deploy key (`DEPLOY_KEY_FILE`) |
+| `SERVER_KNOWN_HOSTS` | secret | the server's host keys, read from the server over SSH |
+| `SERVER_USER` | secret | the server login |
+| `SERVER_HOST` | variable | e.g. `kicanter.dev` |
+| `SERVER_SSH_PORT` | variable | e.g. `22` |
+
+One-time:
+1. create a deploy key and authorize it on the server:
+   ```sh
+   ssh-keygen -t ed25519 -f ~/.ssh/homesrv_deploy -C homesrv-deploy -N ''
+   ssh-copy-id -i ~/.ssh/homesrv_deploy.pub -p 22 <user>@kicanter.dev
+   ```
+1. `cp deploy.env.example deploy.env` and fill it in
+1. `gh auth login` as the repos' owner
+
+Then, whenever you hook in a new repo (add it to `deploy-repos.txt`) or rotate
+the key:
+
+```sh
+scripts/sync-deploy-secrets.sh                  # every listed repo
+scripts/sync-deploy-secrets.sh kicanter/nuptials # just one
+```
 
 ## DNS for new sites
 ddclient updates the hosts in `DDNS_HOSTS`. To avoid touching homesrv for each
