@@ -1,0 +1,83 @@
+#!/bin/bash
+# Install or remove a site's Caddy snippet and reload Caddy.
+#
+#   caddy-site install <name> <file>   copy <file> to sites/<name>.caddy and reload
+#   caddy-site remove <name>           delete sites/<name>.caddy and reload
+#   caddy-site list                    show installed sites
+#
+# If Caddy rejects the new config, the previous snippet is restored, so a bad
+# deploy can't take down the other sites.
+set -euo pipefail
+
+SITES_DIR="${CADDY_SITES_DIR:-/opt/homesrv/caddy/conf/sites}"
+CONTAINER="${CADDY_CONTAINER:-caddy}"
+
+usage() {
+    sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//' >&2
+    exit 2
+}
+
+reload() {
+    docker exec "$CONTAINER" caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+}
+
+check_name() {
+    if [[ ! "$1" =~ ^[a-z0-9][a-z0-9.-]*$ ]]; then
+        echo "invalid site name: $1 (lowercase letters, digits, dots, dashes)" >&2
+        exit 2
+    fi
+}
+
+cmd="${1:-}"
+case "$cmd" in
+install)
+    [ $# -eq 3 ] || usage
+    name="$2" src="$3"
+    check_name "$name"
+    [ -f "$src" ] || { echo "no such file: $src" >&2; exit 1; }
+
+    dest="$SITES_DIR/$name.caddy"
+    backup="$SITES_DIR/.$name.caddy.bak"
+    had_previous=false
+    if [ -f "$dest" ]; then
+        cp "$dest" "$backup"
+        had_previous=true
+    fi
+
+    cp "$src" "$dest"
+    if reload; then
+        rm -f "$backup"
+        echo "installed $name"
+    else
+        echo "caddy rejected the config for $name; rolling back" >&2
+        if $had_previous; then mv "$backup" "$dest"; else rm -f "$dest"; fi
+        reload || true
+        exit 1
+    fi
+    ;;
+remove)
+    [ $# -eq 2 ] || usage
+    name="$2"
+    check_name "$name"
+    dest="$SITES_DIR/$name.caddy"
+    backup="$SITES_DIR/.$name.caddy.bak"
+    [ -f "$dest" ] || { echo "not installed: $name" >&2; exit 1; }
+
+    mv "$dest" "$backup"
+    if reload; then
+        rm -f "$backup"
+        echo "removed $name"
+    else
+        echo "reload failed after removing $name; restoring" >&2
+        mv "$backup" "$dest"
+        reload || true
+        exit 1
+    fi
+    ;;
+list)
+    find "$SITES_DIR" -maxdepth 1 -name '*.caddy' -exec basename {} .caddy \; | sort
+    ;;
+*)
+    usage
+    ;;
+esac

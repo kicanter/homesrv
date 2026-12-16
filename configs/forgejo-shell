@@ -1,3 +1,0 @@
-#!/bin/sh
-# This script proxies SSH commands from the host into the Docker container.
-/usr/bin/docker exec -i --env SSH_ORIGINAL_COMMAND="$SSH_ORIGINAL_COMMAND" forgejo sh "$@"

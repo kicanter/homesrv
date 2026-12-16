@@ -1,3 +1,5 @@
+# Platform services only. Sites and apps run as their own compose projects on
+# the shared `edge` network and register with Caddy via `caddy-site`.
 services:
   caddy:
     image: caddy:latest
@@ -6,31 +8,13 @@ services:
     ports:
       - "80:80"
       - "443:443"
-    environment:
-      - SITE_DOMAIN=${SITE_DOMAIN}
     volumes:
-      - ./caddy/Caddyfile:/etc/caddy/Caddyfile
-      - ./caddy/data:/data
+      - ./caddy/conf:/etc/caddy:ro # Caddyfile + sites/*.caddy
+      - ./caddy/data:/data # certificates
       - ./caddy/config:/config
-      - /srv/www:/srv/www
+      - /srv/www:/srv/www:ro # static sites
     networks:
-      - kicanter_net
-
-  forgejo:
-    image: codeberg.org/forgejo/forgejo:15
-    container_name: forgejo
-    restart: always
-    environment:
-      - USER_UID=${PUID}
-      - USER_GID=${PGID}
-    ports:
-      - "2222:22"
-    volumes:
-      - ./forgejo/data:/data
-      - /etc/timezone:/etc/timezone:ro
-      - /etc/localtime:/etc/localtime:ro
-    networks:
-      - kicanter_net
+      - edge
 
   ddclient:
     image: lscr.io/linuxserver/ddclient:latest
@@ -42,9 +26,7 @@ services:
       - TZ=${TZ}
     volumes:
       - ./ddclient/ddclient.conf:/config/ddclient.conf
-    networks:
-      - kicanter_net
 
 networks:
-  kicanter_net:
-    driver: bridge
+  edge:
+    external: true # created by setup.sh; shared with every app stack

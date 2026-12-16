@@ -1,5 +1,5 @@
 # --- NETWORK SETTINGS ---
-# Port 22 is Git Passthrough.
+# Port 22 is used by app passthroughs (e.g. Forgejo's git user).
 # Port 4922 is for direct server access.
 Port 22
 Port 4922
@@ -13,7 +13,8 @@ KbdInteractiveAuthentication no
 ChallengeResponseAuthentication no
 UsePAM no
 
-AllowUsers USER_PLACEHOLDER git
+# setup.sh adds the admin user; app stacks add their own users (e.g. git).
+AllowGroups ssh-users
 
 LogLevel VERBOSE
 LoginGraceTime 30
@@ -24,9 +25,8 @@ X11Forwarding no
 AllowAgentForwarding no
 PermitTunnel no
 
-Match User git
-    AllowTcpForwarding yes
-    # This forces the git user to ONLY use the Forgejo shell shim
-    ForceCommand /usr/local/bin/forgejo-shell
-
 Subsystem sftp /usr/lib/openssh/sftp-server
+
+# App stacks drop per-user Match blocks here (e.g. forgejo.conf). Included
+# last so global settings above always win (sshd uses the first value set).
+Include /etc/ssh/sshd_config.d/*.conf
