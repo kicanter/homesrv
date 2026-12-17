@@ -116,11 +116,16 @@ scripts/sync-deploy-secrets.sh kicanter/nuptials # just one
 ```
 
 ## DNS for new sites
-ddclient updates the hosts in `DDNS_HOSTS`. To avoid touching homesrv for each
-new domain, keep one dynamic host (e.g. `home.kicanter.dev`) in `DDNS_HOSTS`
-and point everything else at it in Porkbun:
+ddclient keeps an `A` record pointed at this server for every host in
+`DDNS_HOSTS`. Each domain gets its own entry, so no domain depends on another:
 
-* apex domains (`canter.wedding`): `ALIAS` record → `home.kicanter.dev`
-* subdomains (`git.kicanter.dev`, `www.canter.wedding`): `CNAME` → `home.kicanter.dev`
+1. In Porkbun, enable **API Access** for the domain.
+1. Add the apex (e.g. `canter.wedding`) to `DDNS_HOSTS` in `/opt/homesrv/.env`
+   and re-run `sudo ./setup.sh` (it rewrites `ddclient.conf`), then
+   `docker compose restart ddclient`.
+1. Subdomains either go in `DDNS_HOSTS` too, or get a `CNAME` to their own
+   apex (`www.canter.wedding` → `canter.wedding`).
 
-When the home IP changes, every site follows.
+To alias a site under another domain later (e.g. `wedding.kicanter.dev`), add a
+`CNAME` to that site's apex and list the extra hostname in the site's Caddy
+snippet.
