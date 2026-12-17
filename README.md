@@ -120,7 +120,7 @@ ddclient keeps an `A` record pointed at this server for every host in
 `DDNS_HOSTS`. Each domain gets its own entry, so no domain depends on another:
 
 1. In Porkbun, enable **API Access** for the domain.
-1. Add the apex (e.g. `canter.wedding`) to `DDNS_HOSTS` in `/opt/homesrv/.env`
+1. Add the apex (e.g. `canter.wedding`) to `DDNS_HOSTS` in the repo clone's `.env` (setup copies it over `/opt/homesrv/.env`)
    and re-run `sudo ./setup.sh` (it rewrites `ddclient.conf`), then
    `docker compose restart ddclient`.
 1. Subdomains either go in `DDNS_HOSTS` too, or get a `CNAME` to their own
