@@ -122,7 +122,8 @@ ddclient keeps an `A` record pointed at this server for every host in
 1. In Porkbun, enable **API Access** for the domain.
 1. Add the apex (e.g. `canter.wedding`) to `DDNS_HOSTS` in the repo clone's `.env` (setup copies it over `/opt/homesrv/.env`)
    and re-run `sudo ./setup.sh` (it rewrites `ddclient.conf`), then
-   `docker compose restart ddclient`.
+   `docker compose restart ddclient`. Setup writes a `root-domain=` line per host
+   (its last two labels), so zones like `example.co.uk` need a manual edit.
 1. Subdomains either go in `DDNS_HOSTS` too, or get a `CNAME` to their own
    apex (`www.canter.wedding` → `canter.wedding`).
 

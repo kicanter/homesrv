@@ -73,7 +73,16 @@ install -m 755 bin/caddy-site /usr/local/bin/caddy-site
 # replace placeholders with env vars in ddclient.conf
 sed -i "s/PORKBUN_API_KEY_PLACEHOLDER/${PORKBUN_API_KEY}/" "$PLATFORM_DIR/ddclient/ddclient.conf"
 sed -i "s/PORKBUN_SECRET_KEY_PLACEHOLDER/${PORKBUN_SECRET_KEY}/" "$PLATFORM_DIR/ddclient/ddclient.conf"
-sed -i "s/DDNS_HOSTS_PLACEHOLDER/${DDNS_HOSTS}/" "$PLATFORM_DIR/ddclient/ddclient.conf"
+# Without root-domain, ddclient splits on the first dot (canter.wedding ->
+# zone "wedding") and Porkbun returns 400. Assumes each zone is the host's
+# last two labels, which breaks for zones like example.co.uk.
+DDNS_CONF="$PLATFORM_DIR/ddclient/ddclient.conf"
+IFS=',' read -ra DDNS_LIST <<< "$DDNS_HOSTS"
+for host in "${DDNS_LIST[@]}"; do
+    echo "root-domain=$(awk -F. '{print $(NF-1)"."$NF}' <<< "$host") $host"
+done > "$DDNS_CONF.hosts"
+sed -i -e "/^DDNS_HOSTS_PLACEHOLDER\$/{r $DDNS_CONF.hosts" -e 'd}' "$DDNS_CONF"
+rm "$DDNS_CONF.hosts"
 
 echo -e "${BLUE}Hardening SSH...${NC}"
 groupadd -f ssh-users
