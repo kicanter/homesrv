@@ -63,6 +63,10 @@ cp configs/Caddyfile "$PLATFORM_DIR/caddy/conf/Caddyfile"
 cp configs/ddclient.conf "$PLATFORM_DIR/ddclient/ddclient.conf"
 cp docker-compose.yaml "$PLATFORM_DIR/docker-compose.yaml"
 cp .env "$PLATFORM_DIR/.env"
+# docker compose runs as $REAL_USER, so it must own what compose reads;
+# secrets stay private to that user (600). caddy/data stays root-owned.
+chown "$REAL_USER:$REAL_USER" "$PLATFORM_DIR" "$PLATFORM_DIR/docker-compose.yaml" "$PLATFORM_DIR/.env"
+chown -R "$REAL_USER:$REAL_USER" "$PLATFORM_DIR/ddclient"
 chmod 600 "$PLATFORM_DIR/.env" "$PLATFORM_DIR/ddclient/ddclient.conf"
 install -m 755 bin/caddy-site /usr/local/bin/caddy-site
 
